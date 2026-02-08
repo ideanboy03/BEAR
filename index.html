@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>삿포로 곰 출몰 정보 | Sapporo Bear Alert</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+            background: #ffffff;
+            color: #212529;
+        }
+
+        .header {
+            background: #ffffff;
+            border-bottom: 1px solid #e9ecef;
+            padding: 16px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: #ff6b35;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logo::before {
+            content: "🐻";
+            font-size: 24px;
+        }
+
+        .language-toggle {
+            display: flex;
+            gap: 8px;
+            background: #f8f9fa;
+            padding: 4px;
+            border-radius: 20px;
+        }
+
+        .lang-btn {
+            padding: 6px 14px;
+            border: none;
+            background: transparent;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #6c757d;
+            transition: all 0.2s;
+        }
+
+        .lang-btn.active {
+            background: #ffffff;
+            color: #212529;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Custom sighting type dropdown */
+        .location-filter-row {
+            display: flex;
+            gap: 8px;
+        }
+        .location-filter-col {
+            flex: 1;
+            min-width: 0;
+        }
+        .location-filter-sublabel {
+            font-size: 11px;
+            color: #6c757d;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+        .location-filter-col .filter-select {
+            width: 100%;
+            font-size: 13px;
+            padding: 6px 8px;
+        }
+
+        /* Custom sighting type dropdown */
+        .custom-select-wrapper {
+            position: relative;
+            width: 100%;
+        }
+        .custom-select-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #fff;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #495057;
+            transition: border-color 0.2s;
+        }
+        .custom-select-trigger:hover {
+            border-color: #80bdff;
+        }
+        .custom-select-arrow {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .custom-select-options {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            margin-top: 4px;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            max-height: 280px;
+            overflow-y: auto;
+        }
+        .custom-select-options.open {
+            display: block;
+        }
+        .custom-select-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #495057;
+            transition: background 0.15s;
+        }
+        .custom-select-option:hover {
+            background: #f0f7ff;
+        }
+        .custom-select-option.selected {
+            background: #e7f1ff;
+            font-weight: 600;
+        }
+        .custom-select-option:first-child {
+            border-radius: 8px 8px 0 0;
+        }
+        .custom-select-option:last-child {
+            border-radius: 0 0 8px 8px;
+        }
+        .option-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .trigger-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(255, 107, 53, 0.2);
+            color: white;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            opacity: 0.95;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        .controls {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #e9ecef;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #e9ecef;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ff6b35;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ff6b35;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .slider-value {
+            min-width: 120px;
+            text-align: right;
+            font-size: 14px;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .filter-group {
+            margin-bottom: 12px;
+        }
+
+        .filter-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .filter-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #495057;
+            background: #ffffff;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: #ff6b35;
+        }
+
+        .active-filters {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .filter-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #6c757d;
+            margin-bottom: 8px;
+        }
+
+        .filter-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .filter-tag {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #ffffff;
+            border: 1px solid #dee2e6;
+            border-radius: 16px;
+            font-size: 13px;
+            color: #495057;
+        }
+
+        .filter-tag.all {
+            background: #e7f5ff;
+            border-color: #339af0;
+            color: #1971c2;
+        }
+
+        .map-container {
+            background: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #e9ecef;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        #map {
+            width: 100%;
+            height: 600px;
+        }
+
+        .recent-updates {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid #e9ecef;
+        }
+
+        .recent-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: #212529;
+        }
+
+        .recent-list {
+            list-style: none;
+        }
+
+        .recent-item {
+            padding: 12px;
+            border-bottom: 1px solid #f1f3f5;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .recent-item:last-child {
+            border-bottom: none;
+        }
+
+        .recent-emoji {
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .recent-content {
+            flex: 1;
+        }
+
+        .recent-date {
+            font-size: 13px;
+            font-weight: 600;
+            color: #ff6b35;
+            margin-bottom: 4px;
+        }
+
+        .recent-location {
+            font-size: 14px;
+            font-weight: 600;
+            color: #212529;
+            margin-bottom: 2px;
+        }
+
+        .recent-type {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .no-recent {
+            text-align: center;
+            padding: 32px;
+            color: #adb5bd;
+            font-size: 14px;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 40px;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .popup-content {
+            padding: 4px;
+        }
+
+        .popup-date {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+
+        .popup-location {
+            font-size: 14px;
+            font-weight: 600;
+            color: #212529;
+            margin-bottom: 4px;
+        }
+
+        .popup-address {
+            font-size: 12px;
+            color: #495057;
+            margin-bottom: 4px;
+        }
+
+        .popup-desc {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 12px;
+            }
+
+            #map {
+                height: 450px;
+            }
+
+            .stats-bar {
+                grid-template-columns: 1fr;
+            }
+
+            .location-filter-row {
+                flex-direction: column;
+                gap: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <span data-lang="ko">삿포로 곰 출몰 정보</span>
+                <span data-lang="ja" style="display:none;">札幌ヒグマ出没情報</span>
+                <span data-lang="en" style="display:none;">Sapporo Bear Alert</span>
+            </div>
+            <div class="language-toggle">
+                <button class="lang-btn active" id="langBtn-ko" onclick="setLanguage('ko')">한국어</button>
+                <button class="lang-btn" id="langBtn-ja" onclick="setLanguage('ja')">日本語</button>
+                <button class="lang-btn" id="langBtn-en" onclick="setLanguage('en')">English</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- 통계 카드 -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-label" data-lang="ko">표시 중인 출몰 건수</div>
+                <div class="stat-label" data-lang="ja" style="display:none;">表示中の出没件数</div>
+                <div class="stat-label" data-lang="en" style="display:none;">Showing Sightings</div>
+                <div class="stat-value" id="visibleCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label" data-lang="ko">선택된 지역</div>
+                <div class="stat-label" data-lang="ja" style="display:none;">選択地域</div>
+                <div class="stat-label" data-lang="en" style="display:none;">Selected Area</div>
+                <div class="stat-value" id="selectedArea">
+                    <span data-lang="ko">전체</span>
+                    <span data-lang="ja" style="display:none;">全て</span>
+                    <span data-lang="en" style="display:none;">All</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 필터 컨트롤 -->
+        <div class="controls">
+            <!-- 연도 슬라이더 -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">연도</span>
+                    <span data-lang="ja" style="display:none;">年度</span>
+                    <span data-lang="en" style="display:none;">Year</span>
+                </label>
+                <div class="slider-container">
+                    <input type="range" min="0" value="0" class="slider" id="yearSlider" oninput="updateYearFilter()">
+                    <div class="slider-value" id="yearValue">
+                        <span data-lang="ko">전체 연도</span>
+                        <span data-lang="ja" style="display:none;">全ての年度</span>
+                        <span data-lang="en" style="display:none;">All Years</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 월 슬라이더 -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">월</span>
+                    <span data-lang="ja" style="display:none;">月</span>
+                    <span data-lang="en" style="display:none;">Month</span>
+                </label>
+                <div class="slider-container">
+                    <input type="range" min="0" max="12" value="0" class="slider" id="monthSlider" oninput="updateMonthFilter()">
+                    <div class="slider-value">
+                        <span id="monthValue" data-lang="ko">전체 월</span>
+                        <span id="monthValue-ja" data-lang="ja" style="display:none;">全ての月</span>
+                        <span id="monthValue-en" data-lang="en" style="display:none;">All Months</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 요일 슬라이더 -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">요일</span>
+                    <span data-lang="ja" style="display:none;">曜日</span>
+                    <span data-lang="en" style="display:none;">Day of Week</span>
+                </label>
+                <div class="slider-container">
+                    <input type="range" min="0" max="7" value="0" class="slider" id="weekdaySlider" oninput="updateWeekdayFilter()">
+                    <div class="slider-value">
+                        <span id="weekdayValue" data-lang="ko">전체 요일</span>
+                        <span id="weekdayValue-ja" data-lang="ja" style="display:none;">全ての曜日</span>
+                        <span id="weekdayValue-en" data-lang="en" style="display:none;">All Days</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 시간 슬라이더 -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">시간</span>
+                    <span data-lang="ja" style="display:none;">時間</span>
+                    <span data-lang="en" style="display:none;">Time</span>
+                </label>
+                <div class="slider-container">
+                    <input type="range" min="0" max="25" value="0" class="slider" id="timeSlider" oninput="updateTimeFilter()">
+                    <div class="slider-value" id="timeValue">
+                        <span data-lang="ko">전체 시간</span>
+                        <span data-lang="ja" style="display:none;">全ての時間</span>
+                        <span data-lang="en" style="display:none;">All Hours</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 지역 필터 (3단계) -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">지역</span>
+                    <span data-lang="ja" style="display:none;">地域</span>
+                    <span data-lang="en" style="display:none;">Area</span>
+                </label>
+                <div class="location-filter-row">
+                    <div class="location-filter-col">
+                        <div class="location-filter-sublabel">
+                            <span data-lang="ko">도도부현</span>
+                            <span data-lang="ja" style="display:none;">都道府県</span>
+                            <span data-lang="en" style="display:none;">Prefecture</span>
+                        </div>
+                        <select class="filter-select" id="prefectureFilter" onchange="updateCityFilter()">
+                            <option value="">전체</option>
+                        </select>
+                    </div>
+                    <div class="location-filter-col">
+                        <div class="location-filter-sublabel">
+                            <span data-lang="ko">시정촌</span>
+                            <span data-lang="ja" style="display:none;">市町村</span>
+                            <span data-lang="en" style="display:none;">City</span>
+                        </div>
+                        <select class="filter-select" id="cityFilter" onchange="updateLocationFilter()">
+                            <option value="">전체</option>
+                        </select>
+                    </div>
+                    <div class="location-filter-col">
+                        <div class="location-filter-sublabel">
+                            <span data-lang="ko">하위 행정</span>
+                            <span data-lang="ja" style="display:none;">地区</span>
+                            <span data-lang="en" style="display:none;">District</span>
+                        </div>
+                        <select class="filter-select" id="locationFilter" onchange="applyFilters()">
+                            <option value="">전체</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 목격 유형 필터 -->
+            <div class="control-group">
+                <label class="control-label">
+                    <span data-lang="ko">목격 유형</span>
+                    <span data-lang="ja" style="display:none;">目撃タイプ</span>
+                    <span data-lang="en" style="display:none;">Sighting Type</span>
+                </label>
+                <div class="filter-group">
+                    <div class="custom-select-wrapper" id="sightingTypeWrapper">
+                        <div class="custom-select-trigger" id="sightingTypeTrigger" onclick="toggleSightingTypeDropdown()">
+                            <span id="sightingTypeLabel">전체 유형</span>
+                            <span class="custom-select-arrow">▾</span>
+                        </div>
+                        <div class="custom-select-options" id="sightingTypeOptions">
+                            <div class="custom-select-option" data-value="" onclick="selectSightingType('')">
+                                <span class="option-text">전체 유형</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰 목격" onclick="selectSightingType('곰 목격')">
+                                <img class="option-icon" data-icon-key="곰 목격" src="" alt="">
+                                <span class="option-text">곰 목격</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰 가족 목격" onclick="selectSightingType('곰 가족 목격')">
+                                <img class="option-icon" data-icon-key="곰 가족 목격" src="" alt="">
+                                <span class="option-text">곰 가족 목격</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰 추정 목격" onclick="selectSightingType('곰 추정 목격')">
+                                <img class="option-icon" data-icon-key="곰 추정 목격" src="" alt="">
+                                <span class="option-text">곰 추정 목격</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰 흔적 확인" onclick="selectSightingType('곰 흔적 확인')">
+                                <img class="option-icon" data-icon-key="곰 흔적 확인" src="" alt="">
+                                <span class="option-text">곰 흔적 확인</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰 사살" onclick="selectSightingType('곰 사살')">
+                                <img class="option-icon" data-icon-key="곰 사살" src="" alt="">
+                                <span class="option-text">곰 사살</span>
+                            </div>
+                            <div class="custom-select-option" data-value="곰에 의한 사상" onclick="selectSightingType('곰에 의한 사상')">
+                                <img class="option-icon" data-icon-key="곰에 의한 사상" src="" alt="">
+                                <span class="option-text">곰에 의한 사상</span>
+                            </div>
+                        </div>
+                        <input type="hidden" id="sightingTypeFilter" value="">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 적용 중인 조건 -->
+        <div class="active-filters">
+            <div class="filter-label">
+                <span data-lang="ko">적용 중인 조건</span>
+                <span data-lang="ja" style="display:none;">適用中の条件</span>
+                <span data-lang="en" style="display:none;">Active Filters</span>
+            </div>
+            <div class="filter-tags" id="filterTags">
+                <span class="filter-tag all">
+                    <span data-lang="ko">전체</span>
+                    <span data-lang="ja" style="display:none;">全て</span>
+                    <span data-lang="en" style="display:none;">All</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- 지도 -->
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+
+        <!-- 최근 3일 업데이트 정보 -->
+        <div class="recent-updates">
+            <div class="recent-title">
+                <span data-lang="ko">최근 3일 업데이트</span>
+                <span data-lang="ja" style="display:none;">最近3日間の更新</span>
+                <span data-lang="en" style="display:none;">Recent 3 Days Updates</span>
+            </div>
+            <ul class="recent-list" id="recentList">
+                <li class="no-recent">
+                    <span data-lang="ko">데이터 로딩 중...</span>
+                    <span data-lang="ja" style="display:none;">データ読み込み中...</span>
+                    <span data-lang="en" style="display:none;">Loading data...</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p style="font-size: 11px; line-height: 1.6; color: #6c757d; text-align: center;">
+                【札幌市】 公開 データを 基に 個人 作成。公式 情報は 札幌市 ホームページを ご確認ください
+            </p>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
